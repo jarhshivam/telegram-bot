@@ -307,6 +307,8 @@ class TestWebEcosystem(unittest.TestCase):
     self.assertEqual(self.client.delete(f"/api/deploy/{starter_ok.json()['project']['id']}", headers=uheaders).status_code, 200)
 
     # 3. Telegram WebApp HMAC auth
+    if not api_server.BOT_TOKEN:
+      api_server.BOT_TOKEN = "123456:TEST_WEBAPP_HMAC_TOKEN"
     self.assertEqual(self.client.post("/api/auth/telegram-webapp", json={"init_data": "hash=bad"}).status_code, 401)
     tg_user = json.dumps({"id": 8896659111, "username": "developershivvam", "first_name": "Shivam"})
     fields = {"auth_date": str(int(time.time())), "user": tg_user}

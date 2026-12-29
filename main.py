@@ -57,6 +57,14 @@ from deploy_hub import (
     stop_bot_process,
     verify_telegram_bot_token,
 )
+from cyber_tools import (
+    analyze_password_strength,
+    compute_hashes_bytes,
+    compute_hashes_text,
+    inspect_email_security,
+    passive_domain_recon,
+    scan_url_security,
+)
 from monitoring import BotDatabase
 
 # Enable logging
@@ -377,14 +385,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
           InlineKeyboardButton("📄 PDF & Word Studio", callback_data="pdf_studio"),
       ],
       [
+          InlineKeyboardButton("🛡️ Cyber Security Toolkit", callback_data="cyber_hub"),
           InlineKeyboardButton("👨‍💻 Developer Skills", callback_data="about_dev"),
+      ],
+      [
           InlineKeyboardButton("ℹ️ About Bot", callback_data="about_bot"),
-      ],
-      [
           InlineKeyboardButton("❓ Help Manual", callback_data="show_help"),
-          InlineKeyboardButton("✨ Web Features", callback_data="web_features"),
       ],
       [
+          InlineKeyboardButton("✨ Web Features", callback_data="web_features"),
           InlineKeyboardButton("🔒 Privacy & My Data", callback_data="my_data"),
       ],
   ])
@@ -396,6 +405,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
       "• **🌐 Website & Bot Deploy Hub (`/deploy`, `/deploysite`, `/deploybot`):** Import any `.zip`/`.html` website for an instant **Live Link**, OR launch a live Telegram Bot with `BOT_TOKEN` + `.zip`!\n"
       "• **🚀 3D Studio Mini App (`/studio`):** Full 3D Website right inside Telegram (`https://reels-bot-production-7f787b35.up.railway.app/`)\n"
       "• **📄 PDF & Word Studio (`/pdf`):** Sequential & Back-to-Back PDF Merge, Images→PDF, Word↔PDF, Split, Rotate, Watermark, Compress & Protect\n"
+      "• **🛡️ Cyber Security Toolkit (`/cyber`):** URL Safety & SSRF Scanner, Password Strength Checker, File/Text Hasher (MD5/SHA256), Email SPF/DMARC Check & Passive DNS/SSL Recon\n"
       "• **🎬 Media Studio (Web/Mini App):** Video, Audio & Image Tools + AI Showcase Video\n"
       "• **🔍 Advanced Metadata Extractor:** Technical specs, timestamps, embedded GPS & Maps link, device tags & JSON\n"
       "• **📥 Multi-Platform Downloader:** YouTube (Videos & Shorts), Instagram Reels/Posts, TikTok, Facebook, X, Pinterest, Reddit, TeraBox\n"
@@ -732,6 +742,211 @@ async def subscribe_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
       "🔔 **Subscribed!** You will now receive bot announcements.",
       parse_mode="Markdown",
   )
+
+
+def get_cyber_toolkit_keyboard():
+  return InlineKeyboardMarkup([
+      [
+          InlineKeyboardButton("🔗 URL Safety & SSRF Scan", callback_data="cyber_tool:url"),
+          InlineKeyboardButton("🔑 Password Strength", callback_data="cyber_tool:password"),
+      ],
+      [
+          InlineKeyboardButton("🔐 Hash Generator (File/Text)", callback_data="cyber_tool:hash"),
+          InlineKeyboardButton("📧 Email SPF/DMARC Check", callback_data="cyber_tool:email"),
+      ],
+      [
+          InlineKeyboardButton("🌐 Domain/SSL Recon", callback_data="cyber_tool:domain"),
+          InlineKeyboardButton("🧹 Metadata Forensics", callback_data="cyber_tool:meta"),
+      ],
+      [InlineKeyboardButton("🔙 Main Menu", callback_data="back_to_start")],
+  ])
+
+
+async def cyber_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  if not await check_membership(update, context):
+    return
+  user = update.effective_user
+  if user:
+    db.log_activity(user.id, user.username, "CYBER_TOOLKIT_OPENED", status="ok")
+  await update.message.reply_text(
+      "🛡️ **CYBER SECURITY & SOC TOOLKIT**\n"
+      "━━━━━━━━━━━━━━━━━━━━\n"
+      "Defensive security utilities built for **SOC triage, link safety & forensics**:\n\n"
+      "• **🔗 URL Safety & SSRF Scan:** Checks private IP/SSRF, phishing tricks, HTTP security headers & TLS cert\n"
+      "• **🔑 Password Strength:** Calculates entropy (bits) & auto-deletes your message for privacy\n"
+      "• **🔐 Hash Generator:** Computes MD5, SHA-1, SHA-256 & SHA-512 for any text or uploaded file\n"
+      "• **📧 Email SPF/DMARC Check:** Detects disposable domains & checks MX / SPF / DMARC DNS records\n"
+      "• **🌐 Domain/SSL Recon:** Passive public IP, PTR & SSL certificate inspection\n"
+      "• **🧹 Metadata Forensics:** Send any video/photo to inspect embedded EXIF/FFprobe/GPS tags",
+      reply_markup=get_cyber_toolkit_keyboard(),
+      parse_mode="Markdown",
+  )
+
+
+async def _handle_cyber_state_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
+  state = context.user_data.get("cyber_state")
+  if not state or not update.message:
+    return False
+  user = update.effective_user
+
+  if state == "awaiting_hash" and (update.message.document or update.message.photo or update.message.video):
+    doc_obj = update.message.document or (update.message.photo[-1] if update.message.photo else update.message.video)
+    fname = getattr(doc_obj, "file_name", None) or ("photo.jpg" if update.message.photo else "media.bin")
+    if getattr(doc_obj, "file_size", 0) > 20 * 1024 * 1024:
+      await update.message.reply_text("❌ File too large for bot hashing (max 20 MB).")
+      return True
+    tg_file = await context.bot.get_file(doc_obj.file_id)
+    bio = io.BytesIO()
+    await tg_file.download_to_memory(out=bio)
+    res = compute_hashes_bytes(bio.getvalue())
+    context.user_data.pop("cyber_state", None)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_FILE_HASH", file_name=fname[:80], status="ok")
+    await update.message.reply_text(
+        f"🔐 **FILE HASH REPORT**\n"
+        f"📁 **File:** `{fname}` ({res['size_bytes']} bytes)\n"
+        f"• **MD5:** `{res['md5']}`\n"
+        f"• **SHA-1:** `{res['sha1']}`\n"
+        f"• **SHA-256:** `{res['sha256']}`\n"
+        f"• **SHA-512:** `{res['sha512'][:64]}...`",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  if not update.message.text:
+    return False
+  text = update.message.text.strip()
+  if text.lower() in {"cancel", "/cancel"}:
+    context.user_data.pop("cyber_state", None)
+    await update.message.reply_text("❌ Cyber tool cancelled.", reply_markup=get_cyber_toolkit_keyboard())
+    return True
+
+  if state == "awaiting_url":
+    context.user_data.pop("cyber_state", None)
+    res = await asyncio.to_thread(scan_url_security, text)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_URL_SCAN", file_name=text[:100], status=res["verdict"])
+    if not res["safe_to_fetch"]:
+      await update.message.reply_text(
+          f"🚨 **URL BLOCKED ({res['verdict']})**\n"
+          f"🔗 **Input:** `{res['url']}`\n"
+          f"🛡️ **Reason:** {res['reason']}",
+          reply_markup=get_cyber_toolkit_keyboard(),
+          parse_mode="Markdown",
+      )
+      return True
+    tls = res.get("tls", {})
+    tls_line = (
+        f"✅ Valid (`{tls.get('protocol')}`, expires in `{tls.get('days_remaining')}` days, Issuer: `{tls.get('issuer')}`)"
+        if tls.get("available")
+        else f"⚠️ {tls.get('error', 'No HTTPS / TLS')}"
+    )
+    hdr_ok = ", ".join(res["headers_found"].keys()) or "None"
+    hdr_miss = ", ".join(res["missing_headers"]) or "None"
+    warn_txt = "\n".join(f"⚠️ {w}" for w in res["warnings"]) or "✅ No phishing/URL tricks detected"
+    await update.message.reply_text(
+        f"🔗 **URL SECURITY SCAN REPORT**\n"
+        f"• **Verdict:** `{res['verdict']}`\n"
+        f"• **Host:** `{res['host']}` (`{', '.join(res['resolved_ips']) or 'DNS N/A'}`)\n"
+        f"• **HTTP Status:** `{res['http_status'] or res['fetch_error'] or 'N/A'}`\n"
+        f"• **TLS/SSL:** {tls_line}\n"
+        f"• **Security Headers Present:** `{hdr_ok}`\n"
+        f"• **Missing Headers:** `{hdr_miss}`\n\n"
+        f"{warn_txt}",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  if state == "awaiting_password":
+    context.user_data.pop("cyber_state", None)
+    try:
+      await update.message.delete()
+    except Exception:
+      pass
+    res = analyze_password_strength(text)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_PASS_CHECK", status=res["rating"])
+    issues_txt = "\n".join(f"• {i}" for i in res["issues"]) or "✅ No major weaknesses found!"
+    await update.message.reply_text(
+        f"🔑 **PASSWORD STRENGTH REPORT**\n"
+        f"_(Your password message was deleted for privacy & never stored)_\n\n"
+        f"• **Rating:** {res['rating']}\n"
+        f"• **Length:** `{res['length']}` chars\n"
+        f"• **Entropy:** `{res['entropy_bits']} bits`\n"
+        f"• **Est. Crack Time:** `{res['crack_time']}`\n\n"
+        f"**Recommendations:**\n{issues_txt}",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  if state == "awaiting_hash":
+    context.user_data.pop("cyber_state", None)
+    res = compute_hashes_text(text)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_TEXT_HASH", status="ok")
+    await update.message.reply_text(
+        f"🔐 **TEXT HASH REPORT** ({res['size_bytes']} bytes)\n"
+        f"• **MD5:** `{res['md5']}`\n"
+        f"• **SHA-1:** `{res['sha1']}`\n"
+        f"• **SHA-256:** `{res['sha256']}`\n"
+        f"• **SHA-512:** `{res['sha512'][:64]}...`",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  if state == "awaiting_email":
+    context.user_data.pop("cyber_state", None)
+    res = await asyncio.to_thread(inspect_email_security, text)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_EMAIL_CHECK", file_name=res["domain"][:80], status=res["risk"])
+    await update.message.reply_text(
+        f"📧 **EMAIL SECURITY & PHISHING CHECK**\n"
+        f"• **Domain:** `{res['domain'] or 'Invalid'}`\n"
+        f"• **Risk Level:** {res['risk']}\n"
+        f"• **Syntax Valid:** `{'YES' if res['syntax_valid'] else 'NO'}`\n"
+        f"• **Disposable Provider:** `{'YES ⚠️' if res['is_disposable'] else 'NO ✅'}`\n"
+        f"• **MX Record:** `{'FOUND ✅' if res['has_mx'] else 'MISSING ❌'}`\n"
+        f"• **SPF (`v=spf1`):** `{'FOUND ✅' if res['has_spf'] else 'MISSING ⚠️'}`\n"
+        f"• **DMARC (`v=DMARC1`):** `{'FOUND ✅' if res['has_dmarc'] else 'MISSING ⚠️'}`",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  if state == "awaiting_domain":
+    context.user_data.pop("cyber_state", None)
+    res = await asyncio.to_thread(passive_domain_recon, text)
+    if user:
+      db.log_activity(user.id, user.username, "CYBER_DOMAIN_RECON", file_name=text[:80], status="ok" if res["ok"] else "blocked")
+    if not res["ok"]:
+      await update.message.reply_text(
+          f"🚨 **Recon Blocked / Failed:** {res['error']}",
+          reply_markup=get_cyber_toolkit_keyboard(),
+          parse_mode="Markdown",
+      )
+      return True
+    tls = res.get("tls", {})
+    tls_txt = (
+        f"CN=`{tls.get('common_name')}` | Issuer=`{tls.get('issuer')}` | Days Left=`{tls.get('days_remaining')}` | SANs=`{tls.get('san_count')}`"
+        if tls.get("available")
+        else f"Unavailable ({tls.get('error', 'No TLS')})"
+    )
+    await update.message.reply_text(
+        f"🌐 **PASSIVE DOMAIN / IP RECON**\n"
+        f"• **Target:** `{res['target']}`\n"
+        f"• **Resolved IPs:** `{', '.join(res['ips'])}`\n"
+        f"• **Reverse DNS (PTR):** `{res['reverse_dns']}`\n"
+        f"• **SSL Certificate:** {tls_txt}",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return True
+
+  return False
 
 
 # --- ADMIN PORTAL & SECURITY DASHBOARD BUILDERS ---
@@ -1387,6 +1602,43 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"⚡ **Powered by {BRAND_NAME}**",
         parse_mode="Markdown",
     )
+    return
+
+  if data == "cyber_hub":
+    if not await check_membership(update, context):
+      return
+    await query.message.reply_text(
+        "🛡️ **CYBER SECURITY & SOC TOOLKIT**\n"
+        "Select a defensive security tool below:",
+        reply_markup=get_cyber_toolkit_keyboard(),
+        parse_mode="Markdown",
+    )
+    return
+
+  if data.startswith("cyber_tool:"):
+    if not await check_membership(update, context):
+      return
+    tool = data.split(":", 1)[1]
+    prompts = {
+        "url": ("awaiting_url", "🔗 Send any **URL** (`https://...`) to scan for SSRF, phishing tricks, TLS & HTTP security headers.\n_(Send `cancel` to abort)_"),
+        "password": ("awaiting_password", "🔑 Send a **sample password** to check entropy & crack-time.\n_(Your message will be **auto-deleted** immediately and never stored)_"),
+        "hash": ("awaiting_hash", "🔐 Send **any text** OR **upload any file (<=20MB)** to compute MD5, SHA-1, SHA-256 & SHA-512 hashes.\n_(Send `cancel` to abort)_"),
+        "email": ("awaiting_email", "📧 Send an **email address** to inspect disposable domain risk, MX, SPF & DMARC records.\n_(Send `cancel` to abort)_"),
+        "domain": ("awaiting_domain", "🌐 Send a **domain or public IP** (e.g. `google.com`) for passive DNS, PTR & SSL certificate recon.\n_(Send `cancel` to abort)_"),
+    }
+    if tool == "meta":
+      await query.message.reply_text(
+          "🧹 **METADATA & EXIF FORENSICS**\n"
+          "Send any **video link** (YouTube/Instagram) to get a full **FFprobe + ExifTool Metadata & GPS Report** + JSON.\n"
+          "Or upload a **Photo/Video/PDF** directly to inspect embedded tags!",
+          reply_markup=get_cyber_toolkit_keyboard(),
+          parse_mode="Markdown",
+      )
+      return
+    if tool in prompts:
+      st, msg_txt = prompts[tool]
+      context.user_data["cyber_state"] = st
+      await query.message.reply_text(msg_txt, parse_mode="Markdown")
     return
 
   if data == "pdf_studio":
@@ -2182,6 +2434,8 @@ async def _handle_admin_state_input(update: Update, context: ContextTypes.DEFAUL
 
 async def handle_media_upload(update: Update, context: ContextTypes.DEFAULT_TYPE):
   """Logs user document/image/video uploads and handles admin broadcast / deploy media."""
+  if await _handle_cyber_state_input(update, context):
+    return
   if await _handle_deploy_state_input(update, context):
     return
   if await _handle_admin_state_input(update, context):
@@ -2302,6 +2556,8 @@ async def track_chat_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- MESSAGE & UNIVERSAL DOWNLOAD HANDLER ---
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
   if not update.message or not update.message.text:
+    return
+  if await _handle_cyber_state_input(update, context):
     return
   if await _handle_deploy_state_input(update, context):
     return
@@ -2597,6 +2853,7 @@ async def _configure_mini_app(application: Application):
         BotCommand("studio", "Open full 3D Website inside Telegram"),
         BotCommand("pdf", "PDF Merger & Word Converter Studio"),
         BotCommand("ads", "View Posts, Videos & Sponsored Ads"),
+        BotCommand("cyber", "Cyber Security & SOC Toolkit"),
         BotCommand("help", "Complete user guide & commands"),
         BotCommand("mydata", "View your stored bot activity"),
     ])
@@ -2616,6 +2873,7 @@ def main(use_signals: bool = True):
 
   application.add_handler(CommandHandler("start", start))
   application.add_handler(CommandHandler(["studio", "app", "web"], studio_command))
+  application.add_handler(CommandHandler(["cyber", "security"], cyber_command))
   application.add_handler(CommandHandler(["ads", "posts"], ads_command))
   application.add_handler(CommandHandler("pdf", pdf_command))
   application.add_handler(CommandHandler(["developer", "dev", "resume", "about"], developer_command))
