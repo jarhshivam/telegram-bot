@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://reels-bot-production-7f787b35.up.railway.app/sitemap.xml

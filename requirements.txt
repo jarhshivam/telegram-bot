@@ -1,0 +1,17 @@
+python-telegram-bot>=21.0
+yt-dlp[default,curl-cffi]>=2026.9.16
+curl-cffi>=0.6.0
+aiohttp>=3.9.0
+requests>=2.31.0
+ffmpeg-python>=0.2.0
+imageio-ffmpeg>=0.5.0
+terabox-downloader
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+pillow>=10.4.0
+qrcode>=7.4.2
+instaloader>=4.13
+pypdf>=5.0.0
+python-docx>=1.1.0
+reportlab>=4.2.0

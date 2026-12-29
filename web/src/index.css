@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.neon-mesh {
+  background-image:
+    radial-gradient(at 15% 15%, rgba(99, 102, 241, 0.22) 0px, transparent 45%),
+    radial-gradient(at 85% 20%, rgba(236, 72, 153, 0.16) 0px, transparent 45%),
+    radial-gradient(at 50% 85%, rgba(16, 185, 129, 0.14) 0px, transparent 50%);
+}
+
+.perspective-wrap {
+  perspective: 1200px;
+}
+
+.card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+  box-shadow: 0 14px 36px -14px rgba(15, 23, 42, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.card-3d:hover {
+  transform: translateY(-4px) rotateX(1.5deg) rotateY(-1deg);
+  box-shadow: 0 24px 48px -14px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn-3d {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 6px 0 rgba(49, 46, 129, 0.75), 0 12px 24px -6px rgba(79, 70, 229, 0.45);
+}
+
+.btn-3d:hover {
+  transform: translateY(-2px);
+}
+
+.btn-3d:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(49, 46, 129, 0.85);
+}
+
+.float-3d {
+  animation: floatSlow 5s ease-in-out infinite;
+}

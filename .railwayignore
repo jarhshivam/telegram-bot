@@ -1,0 +1,17 @@
+ffmpeg.exe
+*.zip
+downloads/
+__pycache__/
+*.pyc
+netlify/
+netlify.toml
+set_webhook.py
+web/node_modules/
+web/.env*
+.git/
+web_downloads/
+web_tools_out/
+hosted_sites/
+hosted_bots/
+web_posts_media/
+web_storage/

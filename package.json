@@ -1,0 +1,7 @@
+{
+  "name": "reels-bot-netlify",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Telegram Video Downloader Bot (Netlify Functions JS)",
+  "dependencies": {}
+}
