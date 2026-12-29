@@ -248,6 +248,27 @@ def probe_media_streams(file_path: str, ffmpeg_path: str | None) -> dict:
   }
 
 
+def _has_non_empty_audio_packets(file_path: str, ffmpeg_path: str | None) -> bool:
+  """Verifies that the audio stream actually decodes non-zero audio frames (not an empty/broken track)."""
+  if not ffmpeg_path or not os.path.exists(ffmpeg_path) or not os.path.exists(file_path):
+    return True
+  try:
+    proc = subprocess.run(
+        [ffmpeg_path, "-hide_banner", "-i", file_path, "-vn", "-t", "3", "-c:a", "pcm_s16le", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    stderr = proc.stderr or ""
+    if proc.returncode != 0:
+      return False
+    if re.search(r"audio:\s*0\s*(?:kB|KiB|B)\b", stderr, re.I):
+      return False
+    return True
+  except Exception:
+    return True
+
+
 def ensure_telegram_audio_compat(
     file_path: str,
     ffmpeg_path: str | None,
@@ -780,8 +801,17 @@ def download_media(
     }
 
   prof = AUDIO_QUALITY_PROFILES.get(audio_profile, AUDIO_QUALITY_PROFILES["hd"])
+  fmt_spec = _build_format_spec(for_web=for_web, target_quality=target_quality, target_format=out_fmt)
+  if ig_meta["is_instagram"]:
+    # Never fall back to video-only 'best' on Instagram when muxed audio+video is available
+    fmt_spec = (
+        "bestvideo[ext=mp4][vcodec!=none]+bestaudio[ext=m4a][acodec!=none]/"
+        "bestvideo[vcodec!=none]+bestaudio[acodec!=none]/"
+        "best[ext=mp4][vcodec!=none][acodec!=none][acodec!=unknown]/"
+        "best[vcodec!=none][acodec!=none]/best[acodec!=none]"
+    )
   ydl_opts = {
-      "format": _build_format_spec(for_web=for_web, target_quality=target_quality, target_format=out_fmt),
+      "format": fmt_spec,
       "format_sort": ["hasaud", "vcodec:h264", "acodec:aac", "res:1080", "abr"],
       "outtmpl": os.path.join(job_dir, "%(id)s.%(ext)s"),
       "merge_output_format": out_fmt,
@@ -892,16 +922,19 @@ def download_media(
     raise FileTooLargeError(f"Video exceeds {limit_label}.")
 
   source_has_audio = check_source_has_audio(info or {})
-  if not probe["has_audio"] and (ig_meta["is_instagram"] or extract_instagram_shortcode(target_url)):
+  audio_ok = bool(probe["has_audio"]) and _has_non_empty_audio_packets(file_path, ffmpeg_path)
+  if not audio_ok and (ig_meta["is_instagram"] or extract_instagram_shortcode(target_url)):
+    logger.warning("Instagram output lacked valid audio packets; trying Instaloader/Embed fallback.")
     ig_path, ig_info = download_instagram_via_instaloader(target_url, job_dir, ig_cookie_path=ig_cookie_path)
     if not (ig_path and os.path.exists(ig_path)):
       ig_path, ig_info = download_instagram_via_embed(target_url, job_dir)
     if ig_path and os.path.exists(ig_path):
       ig_probe = probe_media_streams(ig_path, ffmpeg_path)
-      if ig_probe.get("has_video") and ig_probe.get("has_audio"):
+      if ig_probe.get("has_video") and ig_probe.get("has_audio") and _has_non_empty_audio_packets(ig_path, ffmpeg_path):
         ig_path, ig_probe = ensure_telegram_audio_compat(ig_path, ffmpeg_path, ig_probe, audio_profile=audio_profile)
         file_path, probe, info = ig_path, ig_probe, (ig_info or info)
-  if not probe["has_audio"]:
+        audio_ok = True
+  if not audio_ok:
     recovered_path, recovered_probe = _recover_and_merge_audio(
         target_url, file_path, job_dir, ffmpeg_path, cookie_path=cookie_path
     )
@@ -911,7 +944,7 @@ def download_media(
       )
     elif source_has_audio:
       _cleanup_job(job_dir, file_path)
-      raise MissingAudioError("Audio stream was missing after download/merge.")
+      raise MissingAudioError("Audio stream was missing or empty after download/merge.")
 
   selected_quality = (
       f"{probe['height']}p"
