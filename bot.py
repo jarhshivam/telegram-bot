@@ -33,6 +33,7 @@ from telegram.request import HTTPXRequest
 from downloader import (
     AUDIO_QUALITY_PROFILES,
     FileTooLargeError,
+    InstagramAccessError,
     InvalidMediaError,
     MissingAudioError,
     YouTubeVerificationError,
@@ -1416,6 +1417,23 @@ async def setytcookies_command(update: Update, context: ContextTypes.DEFAULT_TYP
   tg_file = await reply_msg.document.get_file()
   await tg_file.download_to_drive(os.path.join(BASE_DIR, "cookies.txt"))
   await update.message.reply_text("✅ **`cookies.txt` saved!**", parse_mode="Markdown")
+
+
+async def setigcookies_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  user = update.effective_user
+  if not _require_admin(user):
+    await update.message.reply_text("⛔ You are not authorized to use admin commands.")
+    return
+  reply_msg = update.message.reply_to_message
+  if not reply_msg or not reply_msg.document:
+    await update.message.reply_text(
+        "🍪 Send your Instagram `ig_cookies.txt` file, then reply to it with `/setigcookies`.",
+        parse_mode="Markdown",
+    )
+    return
+  tg_file = await reply_msg.document.get_file()
+  await tg_file.download_to_drive(os.path.join(BASE_DIR, "ig_cookies.txt"))
+  await update.message.reply_text("✅ **Instagram `ig_cookies.txt` saved!**", parse_mode="Markdown")
 
 
 # --- CALLBACK HANDLERS ---
@@ -2885,6 +2903,13 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
           "YouTube requires additional verification for this request.\n\n"
           "Please try again later or use another supported source."
       )
+    elif isinstance(e, InstagramAccessError):
+      user_msg = (
+          "❌ **Instagram Download Temporarily Unavailable**\n\n"
+          "Instagram rate-limited this request or the Reel/Post is private.\n"
+          "Please make sure it is a **public** Reel/Post link and try again.\n\n"
+          f"👨‍💻 **Developer:** {DEVELOPER_NAME}"
+      )
     elif isinstance(e, FileTooLargeError):
       user_msg = (
           "❌ **File Too Large for Telegram**\n\n"
@@ -2991,6 +3016,7 @@ def main(use_signals: bool = True):
   application.add_handler(CommandHandler("recent", recent_command))
   application.add_handler(CommandHandler("setcookie", setcookie_command))
   application.add_handler(CommandHandler("setytcookies", setytcookies_command))
+  application.add_handler(CommandHandler("setigcookies", setigcookies_command))
   application.add_handler(CommandHandler("deploy", deploy_command))
   application.add_handler(CommandHandler("deploysite", deploysite_command))
   application.add_handler(CommandHandler("deploybot", deploybot_command))

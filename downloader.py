@@ -89,6 +89,10 @@ class InvalidMediaError(DownloaderError):
   """Raised when downloaded file has no valid video stream or is empty."""
 
 
+class InstagramAccessError(DownloaderError):
+  """Raised when Instagram blocks or rate-limits a Reel/Post across all downloaders."""
+
+
 def get_ffmpeg_exe(base_dir: str) -> str | None:
   local_exe = os.path.join(base_dir, "ffmpeg.exe")
   if os.name == "nt" and os.path.exists(local_exe):
@@ -369,7 +373,11 @@ def download_audio_only(
   import uuid
   start_ts = time.monotonic()
   yt_meta = normalize_youtube_url(raw_url)
-  target_url = yt_meta["url"]
+  ig_meta = normalize_instagram_url(raw_url) if not yt_meta["is_youtube"] else {"is_instagram": False, "shortcode": None, "url": raw_url}
+  target_url = yt_meta["url"] if yt_meta["is_youtube"] else (ig_meta["url"] if ig_meta["is_instagram"] else raw_url.strip())
+  ig_cookie_path = os.environ.get("IG_COOKIES_PATH") or (
+      os.path.join(os.path.dirname(cookie_path), "ig_cookies.txt") if cookie_path else None
+  )
   fmt = target_format.lower() if target_format.lower() in ("mp3", "m4a", "aac", "wav") else "mp3"
   job_dir = os.path.join(download_dir, f"audio_{uuid.uuid4().hex[:10]}")
   os.makedirs(job_dir, exist_ok=True)
@@ -507,12 +515,69 @@ def download_terabox_file(url: str, download_dir: str, cookie: str = "") -> tupl
 
 
 def extract_instagram_shortcode(url: str) -> str | None:
-  m = re.search(r"instagram\.com/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)", url, re.I)
+  m = re.search(
+      r"(?:instagram\.com|instagr\.am)/(?:[A-Za-z0-9._-]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)",
+      url,
+      re.I,
+  )
   return m.group(1) if m else None
 
 
-def download_instagram_via_instaloader(url: str, job_dir: str) -> tuple[str | None, dict | None]:
-  """Fallback Instagram Reel/Post downloader using Instaloader for muxed audio+video MP4."""
+def normalize_instagram_url(url: str) -> dict:
+  """Resolves Instagram /share/ redirects and canonicalizes Reel/Post URLs."""
+  raw = (url or "").strip()
+  parsed = urlparse(raw)
+  host = (parsed.netloc or "").lower()
+  is_ig = any(d in host for d in ["instagram.com", "instagr.am", "ddinstagram.com", "kkinstagram.com"])
+  if not is_ig:
+    return {"is_instagram": False, "shortcode": None, "url": raw}
+
+  resolved = raw
+  # Resolve /share/reel/... or instagr.am/... shortlinks
+  if "/share/" in parsed.path or "instagr.am" in host:
+    try:
+      r = requests.head(
+          raw,
+          allow_redirects=True,
+          timeout=10,
+          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36"},
+      )
+      if r.url:
+        resolved = r.url
+    except Exception:
+      pass
+
+  shortcode = extract_instagram_shortcode(resolved)
+  if shortcode:
+    kind = "reel" if re.search(r"/(?:reel|reels)/", resolved, re.I) else "p"
+    canonical = f"https://www.instagram.com/{kind}/{shortcode}/"
+  else:
+    canonical = resolved.split("?")[0]
+  return {"is_instagram": True, "shortcode": shortcode, "url": canonical}
+
+
+def _load_ig_session_cookie(ig_cookie_path: str | None = None) -> str:
+  env_sid = (os.environ.get("IG_SESSIONID") or "").strip()
+  if env_sid:
+    return env_sid
+  if ig_cookie_path and os.path.exists(ig_cookie_path):
+    try:
+      with open(ig_cookie_path, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+          parts = line.strip().split("\t")
+          if len(parts) >= 7 and parts[5] == "sessionid" and parts[6]:
+            return parts[6]
+    except Exception:
+      pass
+  return ""
+
+
+def download_instagram_via_instaloader(
+    url: str,
+    job_dir: str,
+    ig_cookie_path: str | None = None,
+) -> tuple[str | None, dict | None]:
+  """Fallback Instagram Reel/Post/Carousel downloader using Instaloader for muxed audio+video MP4."""
   shortcode = extract_instagram_shortcode(url)
   if not shortcode:
     return None, None
@@ -524,12 +589,23 @@ def download_instagram_via_instaloader(url: str, job_dir: str) -> tuple[str | No
         download_video_thumbnails=False,
         save_metadata=False,
     )
+    sid = _load_ig_session_cookie(ig_cookie_path)
+    if sid:
+      L.context._session.cookies.set("sessionid", sid, domain=".instagram.com")
+
     post = instaloader.Post.from_shortcode(L.context, shortcode)
-    if not post.is_video or not post.video_url:
+    video_url = post.video_url if post.is_video else None
+    if not video_url and post.typename == "GraphSidecar":
+      for node in post.get_sidecar_nodes():
+        if node.is_video and node.video_url:
+          video_url = node.video_url
+          break
+    if not video_url:
       return None, None
+
     out_path = os.path.join(job_dir, f"ig_{shortcode}.mp4")
     with requests.get(
-        post.video_url,
+        video_url,
         stream=True,
         timeout=45,
         headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36"},
@@ -553,6 +629,59 @@ def download_instagram_via_instaloader(url: str, job_dir: str) -> tuple[str | No
   except Exception as e:
     logger.warning(f"Instaloader fallback failed for {shortcode}: {e}")
     return None, None
+
+
+def download_instagram_via_embed(url: str, job_dir: str) -> tuple[str | None, dict | None]:
+  """Tier-3 Instagram fallback: extracts muxed MP4 URL from public Instagram embed HTML."""
+  shortcode = extract_instagram_shortcode(url)
+  if not shortcode:
+    return None, None
+  embed_urls = [
+      f"https://www.instagram.com/reel/{shortcode}/embed/captioned/",
+      f"https://www.instagram.com/p/{shortcode}/embed/captioned/",
+      f"https://www.instagram.com/p/{shortcode}/embed/",
+  ]
+  headers = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+  }
+  for eurl in embed_urls:
+    try:
+      resp = requests.get(eurl, headers=headers, timeout=15)
+      if not resp.ok:
+        continue
+      html = resp.text or ""
+      video_url = None
+      m_json = re.search(r'"video_url"\s*:\s*"([^"]+)"', html)
+      if m_json:
+        video_url = m_json.group(1).replace("\\u0026", "&").replace("\\/", "/")
+      if not video_url:
+        m_tag = re.search(r'<video[^>]+src=["\']([^"\']+)["\']', html, re.I)
+        if m_tag:
+          video_url = m_tag.group(1).replace("&amp;", "&")
+      if not video_url:
+        continue
+      out_path = os.path.join(job_dir, f"ig_embed_{shortcode}.mp4")
+      with requests.get(video_url, stream=True, timeout=45, headers={"User-Agent": headers["User-Agent"]}) as r:
+        r.raise_for_status()
+        with open(out_path, "wb") as f:
+          for chunk in r.iter_content(chunk_size=65536):
+            if chunk:
+              f.write(chunk)
+      if os.path.exists(out_path) and os.path.getsize(out_path) > 1024:
+        info = {
+            "id": shortcode,
+            "title": f"Instagram Reel {shortcode}",
+            "extractor_key": "Instagram",
+            "webpage_url": url,
+            "acodec": "aac",
+        }
+        logger.info(f"Instagram embed fallback succeeded for shortcode={shortcode}")
+        return out_path, info
+    except Exception as e:
+      logger.warning(f"Instagram embed fallback warning ({eurl}): {e}")
+  return None, None
 
 
 def download_direct_stream(url: str, download_dir: str) -> tuple[str, str]:
@@ -606,7 +735,11 @@ def download_media(
   import uuid
   start_ts = time.monotonic()
   yt_meta = normalize_youtube_url(raw_url)
-  target_url = yt_meta["url"]
+  ig_meta = normalize_instagram_url(raw_url) if not yt_meta["is_youtube"] else {"is_instagram": False, "shortcode": None, "url": raw_url}
+  target_url = yt_meta["url"] if yt_meta["is_youtube"] else (ig_meta["url"] if ig_meta["is_instagram"] else raw_url.strip())
+  ig_cookie_path = os.environ.get("IG_COOKIES_PATH") or (
+      os.path.join(os.path.dirname(cookie_path), "ig_cookies.txt") if cookie_path else None
+  )
   max_bytes = WEB_MAX_FILE_BYTES if for_web else TELEGRAM_MAX_FILE_BYTES
   out_fmt = "webm" if (for_web and (target_format or "").lower() == "webm") else "mp4"
 
@@ -675,7 +808,17 @@ def download_media(
     }
   if ffmpeg_path and os.path.exists(ffmpeg_path):
     ydl_opts["ffmpeg_location"] = ffmpeg_path
-  if cookie_path and os.path.exists(cookie_path):
+  if ig_meta["is_instagram"]:
+    ydl_opts["http_headers"] = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+        "Referer": "https://www.instagram.com/",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if ig_cookie_path and os.path.exists(ig_cookie_path):
+      ydl_opts["cookiefile"] = ig_cookie_path
+    elif cookie_path and os.path.exists(cookie_path):
+      ydl_opts["cookiefile"] = cookie_path
+  elif cookie_path and os.path.exists(cookie_path):
     ydl_opts["cookiefile"] = cookie_path
 
   info = None
@@ -696,13 +839,17 @@ def download_media(
       raise YouTubeVerificationError("YouTube requires additional verification.") from yt_err
 
     clean_path = raw_url.lower().split("?")[0]
-    if extract_instagram_shortcode(raw_url):
-      ig_path, ig_info = download_instagram_via_instaloader(raw_url, job_dir)
+    if ig_meta["is_instagram"] or extract_instagram_shortcode(target_url):
+      ig_path, ig_info = download_instagram_via_instaloader(target_url, job_dir, ig_cookie_path=ig_cookie_path)
+      if not (ig_path and os.path.exists(ig_path)):
+        ig_path, ig_info = download_instagram_via_embed(target_url, job_dir)
       if ig_path and os.path.exists(ig_path):
         file_path, info = ig_path, ig_info
       else:
         _cleanup_job(job_dir)
-        raise
+        raise InstagramAccessError(
+            "Instagram temporarily blocked or rate-limited this Reel/Post (or it is private)."
+        ) from yt_err
     elif any(clean_path.endswith(ext) for ext in [".mp4", ".mkv", ".webm", ".mov", ".avi"]):
       file_path, title = download_direct_stream(raw_url, job_dir)
       info = {"title": title, "acodec": "unknown"}
@@ -745,8 +892,10 @@ def download_media(
     raise FileTooLargeError(f"Video exceeds {limit_label}.")
 
   source_has_audio = check_source_has_audio(info or {})
-  if not probe["has_audio"] and extract_instagram_shortcode(raw_url):
-    ig_path, ig_info = download_instagram_via_instaloader(raw_url, job_dir)
+  if not probe["has_audio"] and (ig_meta["is_instagram"] or extract_instagram_shortcode(target_url)):
+    ig_path, ig_info = download_instagram_via_instaloader(target_url, job_dir, ig_cookie_path=ig_cookie_path)
+    if not (ig_path and os.path.exists(ig_path)):
+      ig_path, ig_info = download_instagram_via_embed(target_url, job_dir)
     if ig_path and os.path.exists(ig_path):
       ig_probe = probe_media_streams(ig_path, ffmpeg_path)
       if ig_probe.get("has_video") and ig_probe.get("has_audio"):

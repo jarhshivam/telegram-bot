@@ -179,6 +179,16 @@ class TestYouTubeDownloaderSuite(unittest.TestCase):
       self.assertEqual(fixed_probe["audio_sample_rate"], 48000)
       self.assertEqual(fixed_probe["audio_channels"], "stereo")
 
+  def test_8_instagram_url_normalization_and_embed_fallback(self):
+    self.assertEqual(
+        dl.extract_instagram_shortcode("https://www.instagram.com/developershivvam/reel/C9abc123XYZ/?igsh=123"),
+        "C9abc123XYZ",
+    )
+    norm = dl.normalize_instagram_url("https://www.instagram.com/reels/D1xyz999/?utm_source=ig")
+    self.assertTrue(norm["is_instagram"])
+    self.assertEqual(norm["shortcode"], "D1xyz999")
+    self.assertEqual(norm["url"], "https://www.instagram.com/reel/D1xyz999/")
+
 
 if __name__ == "__main__":
   unittest.main(verbosity=2)
