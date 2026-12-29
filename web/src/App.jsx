@@ -988,6 +988,20 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Quick Paste & Download Bar on Home */}
+                <form onSubmit={handleStartDownload} className={`rounded-2xl p-4 border flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center ${dark ? "bg-slate-900/80 border-indigo-500/30" : "bg-white border-indigo-200"}`}>
+                  <input
+                    type="text"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    placeholder="Paste Instagram Reel, YouTube Short, TikTok, or Video URL here..."
+                    className={`flex-1 rounded-xl px-3.5 py-2.5 text-sm border outline-none focus:ring-2 focus:ring-indigo-500 ${dark ? "bg-slate-950 border-slate-800" : "bg-slate-50 border-slate-300"}`}
+                  />
+                  <button type="submit" disabled={downloadBusy} className="btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-indigo-600 hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60">
+                    <Download size={15} /> {downloadBusy ? "Starting..." : "Download Now"}
+                  </button>
+                </form>
+
                 {/* Quick Taskbar */}
                 <div className="flex flex-wrap gap-2">
                   {[
@@ -1024,6 +1038,28 @@ export default function App() {
                   ))}
                 </div>
 
+                {jobs.some((j) => j.status === "completed") && (
+                  <div className={`rounded-2xl p-4 border space-y-2.5 ${dark ? "bg-slate-900/75 border-emerald-500/30" : "bg-white border-emerald-200"}`}>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-emerald-400 flex items-center gap-2"><Download size={15} /> Ready to Download</h3>
+                      <button onClick={() => setNav("downloader")} className="text-xs text-indigo-400 underline">Open Downloader</button>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      {jobs.filter((j) => j.status === "completed").slice(0, 4).map((j) => (
+                        <div key={j.id} className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${dark ? "bg-slate-950/70 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">{j.title}</div>
+                            <div className="text-[11px] text-slate-400">{j.platform} • {j.quality}</div>
+                          </div>
+                          <a href={downloadUrlForJob(j.id)} download className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shrink-0">
+                            <Download size={13} /> Download
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {publicPosts.length > 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -1041,17 +1077,28 @@ export default function App() {
                           {p.body && <p className="text-xs text-slate-300">{p.body}</p>}
                           {p.has_media && p.media_type === "image" && <img src={`${getApiBase()}${p.media_url}`} alt={p.title} className="w-full max-h-48 object-cover rounded-xl" />}
                           {p.has_media && p.media_type === "video" && <video src={`${getApiBase()}${p.media_url}`} controls muted playsInline onPlay={() => trackAdView(p.id)} className="w-full max-h-48 rounded-xl bg-black" />}
-                          {p.cta_url && (
-                            <a
-                              href={p.cta_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={() => apiFetch(`/api/posts/${p.id}/click`, { method: "POST" }).catch(() => {})}
-                              className="inline-block px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold"
-                            >
-                              {p.cta_label || "Visit Link"} ↗
-                            </a>
-                          )}
+                          <div className="flex flex-wrap gap-2">
+                            {p.has_media && p.media_url && (
+                              <a
+                                href={`${getApiBase()}${p.media_url}`}
+                                download
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                              >
+                                <Download size={12} /> Download Media
+                              </a>
+                            )}
+                            {p.cta_url && (
+                              <a
+                                href={p.cta_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => apiFetch(`/api/posts/${p.id}/click`, { method: "POST" }).catch(() => {})}
+                                className="inline-block px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-semibold"
+                              >
+                                {p.cta_label || "Visit Link"} ↗
+                              </a>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1197,13 +1244,21 @@ export default function App() {
                 )}
 
                 {inspected && (
-                  <div className="mt-4 p-4 rounded-xl border border-indigo-500/30 bg-indigo-950/20 flex flex-col sm:flex-row gap-4 items-start">
+                  <div className="mt-4 p-4 rounded-xl border border-indigo-500/30 bg-indigo-950/20 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                     {inspected.thumbnail && <img src={inspected.thumbnail} alt="" className="w-32 h-20 object-cover rounded-lg" />}
                     <div className="flex-1 text-xs space-y-1">
                       <div className="font-bold text-sm">{inspected.title}</div>
                       <div className="text-slate-400">Platform: {inspected.platform} • Type: {inspected.media_type} • Uploader: {inspected.uploader || "-"}</div>
                       <div className="text-indigo-300">Available: {(inspected.available_resolutions || []).join(", ")}</div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={handleStartDownload}
+                      disabled={downloadBusy}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-indigo-600 hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+                    >
+                      <Download size={14} /> {downloadBusy ? "Starting..." : "Download Now"}
+                    </button>
                   </div>
                 )}
 
@@ -1237,8 +1292,8 @@ export default function App() {
                         <div className="flex items-center gap-1.5">
                           {j.status === "completed" && (
                             <>
-                              <a href={downloadUrlForJob(j.id)} download className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1">
-                                <Download size={13} /> Save
+                              <a href={downloadUrlForJob(j.id)} download className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm">
+                                <Download size={13} /> Download
                               </a>
                               <button onClick={() => setQrJobId(j.id)} className="p-1.5 rounded-lg border border-slate-700 hover:bg-slate-800" title="QR Share"><QrCode size={14} /></button>
                               <button onClick={() => { navigator.clipboard?.writeText(downloadUrlForJob(j.id)); notify("Download link copied!", "success"); }} className="p-1.5 rounded-lg border border-slate-700 hover:bg-slate-800" title="Copy Share Link"><Share2 size={14} /></button>
@@ -1958,9 +2013,20 @@ export default function App() {
                 </div>
                 <div className="space-y-2">
                   {jobs.map((j) => (
-                    <div key={j.id} className="p-3 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
-                      <div className="truncate pr-3"><strong>{j.title}</strong> • {j.platform} • {j.status}</div>
-                      {j.status === "completed" && <a href={downloadUrlForJob(j.id)} className="text-emerald-400 font-semibold">Download</a>}
+                    <div key={j.id} className="p-3 rounded-xl border border-slate-800 flex items-center justify-between gap-3 text-xs">
+                      <div className="truncate pr-3"><strong>{j.title}</strong> • {j.platform} • <span className={j.status === "completed" ? "text-emerald-400" : j.status === "failed" ? "text-rose-400" : "text-amber-400"}>{j.status}</span></div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {j.status === "completed" && (
+                          <a href={downloadUrlForJob(j.id)} download className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1">
+                            <Download size={12} /> Download
+                          </a>
+                        )}
+                        {["failed", "paused", "cancelled"].includes(j.status) && (
+                          <button onClick={() => handleJobAction(j.id, "retry")} className="px-2.5 py-1.5 rounded-lg border border-indigo-500/40 text-indigo-300 font-semibold flex items-center gap-1">
+                            <Play size={12} /> Retry
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
