@@ -56,6 +56,9 @@ class TestWebEcosystem(unittest.TestCase):
     adm_ok = self.client.get("/api/admin/overview", headers={"Authorization": f"Bearer {adm_token}"})
     self.assertEqual(adm_ok.status_code, 200)
     self.assertIn("telegram_stats", adm_ok.json())
+    self.assertEqual(adm_ok.headers.get("X-Content-Type-Options"), "nosniff")
+    self.assertEqual(adm_ok.headers.get("X-Frame-Options"), "SAMEORIGIN")
+    self.assertIn("default-src 'self'", adm_ok.headers.get("Content-Security-Policy", ""))
 
   def test_3_image_video_audio_media_studio(self):
     # Image tool (PNG -> WebP)

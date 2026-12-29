@@ -15,6 +15,7 @@ import requests
 import yt_dlp
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
@@ -100,13 +101,15 @@ for _lname in ("", "uvicorn", "uvicorn.error", "monitoring", "downloader", "bot"
     _lg.addHandler(_ring_handler)
 
 app = FastAPI(title="ReelTube by Shivam API", version="2.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+auth_brute_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=300)
 
 
 def _get_client_ip(request: Request) -> str:
@@ -121,10 +124,30 @@ def _get_client_ip(request: Request) -> str:
 
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
-  ip = request.client.host if request.client else "unknown"
-  if not rate_limiter.allow(ip):
+  ip = _get_client_ip(request)
+  path = request.url.path or "/"
+  if not path.startswith("/assets/") and not rate_limiter.allow(ip):
     return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Try again shortly."})
-  return await call_next(request)
+  response = await call_next(request)
+  response.headers["X-Content-Type-Options"] = "nosniff"
+  response.headers["X-Frame-Options"] = "SAMEORIGIN"
+  response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+  response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+  response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+  response.headers["Content-Security-Policy"] = (
+      "default-src 'self'; "
+      "script-src 'self' 'unsafe-inline' https://telegram.org; "
+      "style-src 'self' 'unsafe-inline'; "
+      "img-src 'self' data: blob: https:; "
+      "media-src 'self' blob: https:; "
+      "connect-src 'self' https:; "
+      "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+  )
+  if path.startswith("/assets/"):
+    response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+  elif path.startswith("/api/"):
+    response.headers.setdefault("Cache-Control", "no-store")
+  return response
 
 
 def _get_current_user(authorization: str | None = Header(default=None)) -> dict | None:
@@ -260,6 +283,9 @@ def register(req: RegisterReq, request: Request):
 @app.post("/api/auth/login")
 def login(req: LoginReq, request: Request):
   ip = _get_client_ip(request)
+  if not auth_brute_limiter.allow(f"login:{ip}"):
+    db.log_activity(0, req.email, "WEB_BRUTEFORCE_BLOCKED", status="blocked", metadata=f"ip={ip}")
+    raise HTTPException(status_code=429, detail="Too many login attempts. Please wait 5 minutes.")
   user = db.get_web_user_by_email(req.email)
   if not user or not verify_password(req.password, user["password_hash"]):
     db.log_activity(0, req.email, "WEB_LOGIN_FAILED", status="denied", metadata=f"ip={ip}")
@@ -372,6 +398,9 @@ def developer_profile():
 @app.post("/api/developer/unlock")
 def developer_unlock(req: DevUnlockReq, request: Request):
   ip = _get_client_ip(request)
+  if not auth_brute_limiter.allow(f"dev:{ip}"):
+    db.log_activity(0, "guest", "DEV_UNLOCK_BRUTEFORCE_BLOCKED", status="blocked", metadata=f"ip={ip}")
+    raise HTTPException(status_code=429, detail="Too many unlock attempts. Please wait 5 minutes.")
   expected = ADMIN_WEB_PASSWORD
   if not req.password or not hmac.compare_digest(req.password.encode("utf-8"), expected.encode("utf-8")):
     db.log_activity(0, "guest", "UNAUTHORIZED_DEV_UNLOCK", status="denied", metadata=f"ip={ip}")

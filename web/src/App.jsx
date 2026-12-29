@@ -953,7 +953,7 @@ export default function App() {
                           <video
                             src="/promo-shivam.mp4"
                             controls
-                            autoPlay
+                            preload="none"
                             muted
                             loop
                             playsInline
