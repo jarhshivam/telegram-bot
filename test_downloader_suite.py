@@ -157,6 +157,28 @@ class TestYouTubeDownloaderSuite(unittest.TestCase):
 
     asyncio.run(run_bot_error_tests())
 
+  def test_7_audio_quality_profiles_and_mono_to_stereo_48khz(self):
+    for prof_name in ("hd", "ultra", "voice_boost"):
+      mono_sample = os.path.join(self.tmp.name, f"mono_{prof_name}.mp4")
+      subprocess.run([
+          self.ffmpeg, "-y",
+          "-f", "lavfi", "-i", "color=c=black:s=640x360:d=1",
+          "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=22050:duration=1",
+          "-c:v", "libx264", "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-ac", "1", "-ar", "22050",
+          mono_sample,
+      ], capture_output=True, check=True)
+      probe = dl.probe_media_streams(mono_sample, self.ffmpeg)
+      self.assertTrue(probe["has_audio"])
+      fixed_path, fixed_probe = dl.ensure_telegram_audio_compat(
+          mono_sample, self.ffmpeg, probe, audio_profile=prof_name
+      )
+      self.assertTrue(os.path.exists(fixed_path))
+      self.assertTrue(fixed_probe["has_audio"])
+      self.assertEqual(fixed_probe["audio_codec"], "aac")
+      self.assertEqual(fixed_probe["audio_sample_rate"], 48000)
+      self.assertEqual(fixed_probe["audio_channels"], "stereo")
+
 
 if __name__ == "__main__":
   unittest.main(verbosity=2)

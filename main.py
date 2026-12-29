@@ -31,11 +31,13 @@ from telegram.ext import (
 from telegram.request import HTTPXRequest
 
 from downloader import (
+    AUDIO_QUALITY_PROFILES,
     FileTooLargeError,
     InvalidMediaError,
     MissingAudioError,
     YouTubeVerificationError,
     YTDLP_VERSION,
+    download_audio_only,
     download_media,
     get_ffmpeg_exe,
     normalize_youtube_url,
@@ -386,14 +388,17 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
       ],
       [
           InlineKeyboardButton("🛡️ Cyber Security Toolkit", callback_data="cyber_hub"),
+          InlineKeyboardButton("🎧 Audio & Quality Settings", callback_data="audio_quality_menu"),
+      ],
+      [
           InlineKeyboardButton("👨‍💻 Developer Skills", callback_data="about_dev"),
-      ],
-      [
           InlineKeyboardButton("ℹ️ About Bot", callback_data="about_bot"),
-          InlineKeyboardButton("❓ Help Manual", callback_data="show_help"),
       ],
       [
+          InlineKeyboardButton("❓ Help Manual", callback_data="show_help"),
           InlineKeyboardButton("✨ Web Features", callback_data="web_features"),
+      ],
+      [
           InlineKeyboardButton("🔒 Privacy & My Data", callback_data="my_data"),
       ],
   ])
@@ -740,6 +745,36 @@ async def subscribe_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
   db.log_activity(user.id, user.username, "SUBSCRIBE", status="ok")
   await update.message.reply_text(
       "🔔 **Subscribed!** You will now receive bot announcements.",
+      parse_mode="Markdown",
+  )
+
+
+def get_audio_quality_keyboard(current_profile: str = "hd"):
+  def _mark(key: str, label: str) -> str:
+    return f"✅ {label}" if current_profile == key else label
+
+  return InlineKeyboardMarkup([
+      [InlineKeyboardButton(_mark("hd", "⚡ Balanced HD (256kbps AAC / 48kHz)"), callback_data="set_audio_prof:hd")],
+      [InlineKeyboardButton(_mark("ultra", "🔥 Ultra HQ (320kbps AAC / 48kHz)"), callback_data="set_audio_prof:ultra")],
+      [InlineKeyboardButton(_mark("voice_boost", "🎙️ Voice Boost (Clear Dialogue + Loudnorm)"), callback_data="set_audio_prof:voice_boost")],
+      [InlineKeyboardButton(_mark("audio_mp3", "🎵 Audio-Only MP3 (320kbps)"), callback_data="set_audio_prof:audio_mp3")],
+      [InlineKeyboardButton("🔙 Main Menu", callback_data="back_to_start")],
+  ])
+
+
+async def quality_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  if not await check_membership(update, context):
+    return
+  cur = context.user_data.get("audio_profile", "hd")
+  await update.message.reply_text(
+      "🎧 **AUDIO & VIDEO QUALITY SETTINGS**\n"
+      "━━━━━━━━━━━━━━━━━━━━\n"
+      f"Current Mode: `{cur}`\n\n"
+      "• **⚡ Balanced HD:** 256kbps stereo AAC @ 48kHz (`aresample=async=1` sync)\n"
+      "• **🔥 Ultra HQ:** 320kbps studio AAC @ 48kHz (forces clean re-encode)\n"
+      "• **🎙️ Voice Boost:** High-pass filter + EBU R128 `loudnorm` so quiet voices & music are crystal clear\n"
+      "• **🎵 Audio-Only MP3:** Extracts pure MP3 audio directly from any link",
+      reply_markup=get_audio_quality_keyboard(cur),
       parse_mode="Markdown",
   )
 
@@ -1602,6 +1637,35 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"⚡ **Powered by {BRAND_NAME}**",
         parse_mode="Markdown",
     )
+    return
+
+  if data == "audio_quality_menu":
+    if not await check_membership(update, context):
+      return
+    cur = context.user_data.get("audio_profile", "hd")
+    await query.message.reply_text(
+        "🎧 **AUDIO & VIDEO QUALITY SETTINGS**\n"
+        f"Current Mode: `{cur}`\nChoose your preferred audio engine:",
+        reply_markup=get_audio_quality_keyboard(cur),
+        parse_mode="Markdown",
+    )
+    return
+
+  if data.startswith("set_audio_prof:"):
+    if not await check_membership(update, context):
+      return
+    prof_key = data.split(":", 1)[1]
+    if prof_key in AUDIO_QUALITY_PROFILES or prof_key == "audio_mp3":
+      context.user_data["audio_profile"] = prof_key
+      label = "🎵 Audio-Only MP3 (320kbps)" if prof_key == "audio_mp3" else AUDIO_QUALITY_PROFILES[prof_key]["label"]
+      user = update.effective_user
+      if user:
+        db.log_activity(user.id, user.username, "AUDIO_QUALITY_UPDATED", status=prof_key)
+      await query.edit_message_text(
+          f"✅ **Audio Quality Updated!**\nSelected: **{label}**\n\nNow send any video/Reel/YouTube link.",
+          reply_markup=get_audio_quality_keyboard(prof_key),
+          parse_mode="Markdown",
+      )
     return
 
   if data == "cyber_hub":
@@ -2633,7 +2697,36 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="Markdown",
     )
 
+    audio_profile = context.user_data.get("audio_profile", "hd")
     loop = asyncio.get_running_loop()
+    if audio_profile == "audio_mp3":
+      ares = await loop.run_in_executor(
+          None,
+          lambda: download_audio_only(
+              url,
+              DOWNLOAD_DIR,
+              FFMPEG_PATH,
+              target_format="mp3",
+              cookie_path=cookie_path,
+          ),
+      )
+      file_path = ares["file_path"]
+      job_dir = ares.get("job_dir")
+      video_title = ares["title"]
+      with open(file_path, "rb") as af:
+        await update.message.reply_audio(
+            audio=af,
+            title=video_title[:64],
+            caption=f"🎵 **{video_title[:80]}**\n🔊 Audio-Only MP3 (`{ares.get('audio_sample_rate') or 44100}Hz`)",
+            parse_mode="Markdown",
+            read_timeout=180,
+            write_timeout=180,
+        )
+      db.track_download(user.id, user.username, user.first_name, url, video_title)
+      db.log_activity(user.id, user.username, "DOWNLOAD_COMPLETED", file_name=video_title, file_type="mp3", status="completed")
+      await context.bot.delete_message(chat_id=update.effective_chat.id, message_id=status_msg.message_id)
+      return
+
     result = await loop.run_in_executor(
         None,
         lambda: download_media(
@@ -2642,6 +2735,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             FFMPEG_PATH,
             cookie_path=cookie_path,
             terabox_cookie=get_terabox_cookie(),
+            audio_profile=audio_profile,
         ),
     )
     file_path = result["file_path"]
@@ -2672,9 +2766,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="Markdown",
     )
 
+    audio_badge = (
+        f"🔊 `{result.get('audio_codec') or 'aac'}` ({result.get('audio_sample_rate') or 48000}Hz, {result.get('audio_channels') or 'stereo'})"
+        if result.get("has_audio")
+        else "⚠️ Source video has no audio track"
+    )
     delivery_mode = "video"
     video_kwargs = {
         "supports_streaming": True,
+        "caption": f"🎬 **{video_title[:70]}**\n📥 Quality: `{result.get('selected_quality')}` • {audio_badge}",
+        "parse_mode": "Markdown",
         "read_timeout": 180,
         "write_timeout": 180,
     }
@@ -2854,6 +2955,7 @@ async def _configure_mini_app(application: Application):
         BotCommand("pdf", "PDF Merger & Word Converter Studio"),
         BotCommand("ads", "View Posts, Videos & Sponsored Ads"),
         BotCommand("cyber", "Cyber Security & SOC Toolkit"),
+        BotCommand("quality", "Audio & Video quality settings"),
         BotCommand("help", "Complete user guide & commands"),
         BotCommand("mydata", "View your stored bot activity"),
     ])
@@ -2874,6 +2976,7 @@ def main(use_signals: bool = True):
   application.add_handler(CommandHandler("start", start))
   application.add_handler(CommandHandler(["studio", "app", "web"], studio_command))
   application.add_handler(CommandHandler(["cyber", "security"], cyber_command))
+  application.add_handler(CommandHandler(["quality", "audio"], quality_command))
   application.add_handler(CommandHandler(["ads", "posts"], ads_command))
   application.add_handler(CommandHandler("pdf", pdf_command))
   application.add_handler(CommandHandler(["developer", "dev", "resume", "about"], developer_command))

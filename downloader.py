@@ -21,8 +21,32 @@ YTDLP_FORMAT_SPEC = (
     "bestvideo[vcodec!=none]+bestaudio[acodec!=none]/"
     "best[ext=mp4][vcodec!=none][acodec!=none][acodec!=unknown][filesize<?48M]/"
     "best[vcodec!=none][acodec!=none][filesize<?48M]/"
-    "best"
+    "best[acodec!=none]/best"
 )
+
+AUDIO_QUALITY_PROFILES = {
+    "hd": {
+        "label": "Balanced HD (256kbps AAC / 48kHz)",
+        "bitrate": "256k",
+        "sample_rate": "48000",
+        "afilter": "aresample=async=1:first_pts=0",
+        "force_reencode": False,
+    },
+    "ultra": {
+        "label": "Ultra HQ (320kbps AAC / 48kHz)",
+        "bitrate": "320k",
+        "sample_rate": "48000",
+        "afilter": "aresample=async=1:first_pts=0",
+        "force_reencode": True,
+    },
+    "voice_boost": {
+        "label": "Voice Boost (Clear Dialogue + Loudnorm)",
+        "bitrate": "256k",
+        "sample_rate": "48000",
+        "afilter": "aresample=async=1:first_pts=0,highpass=f=80,loudnorm=I=-14:TP=-1.5:LRA=11",
+        "force_reencode": True,
+    },
+}
 
 
 def _build_format_spec(for_web: bool = False, target_quality: str = "", target_format: str = "mp4") -> str:
@@ -168,6 +192,8 @@ def probe_media_streams(file_path: str, ffmpeg_path: str | None) -> dict:
   video_codec = ""
   audio_codec = ""
   audio_channels = ""
+  audio_sample_rate = 0
+  audio_profile_detail = ""
 
   if ffmpeg_path and os.path.exists(ffmpeg_path):
     try:
@@ -187,11 +213,16 @@ def probe_media_streams(file_path: str, ffmpeg_path: str | None) -> dict:
       elif re.search(r"Stream #\d+:\d+.*?Video:", stderr):
         has_video = True
 
-      a_match = re.search(r"Stream #\d+:\d+.*?Audio:\s*([^\s,]+)(?:.*?,\s*\d+\s*Hz,\s*([^,\s]+))?", stderr)
+      a_match = re.search(
+          r"Stream #\d+:\d+.*?Audio:\s*([^\s,]+)(?:\s*\(([^)]+)\))?(?:.*?,\s*(\d+)\s*Hz,\s*([^,\s]+))?",
+          stderr,
+      )
       if a_match:
         has_audio = True
         audio_codec = a_match.group(1)
-        audio_channels = (a_match.group(2) or "").lower()
+        audio_profile_detail = (a_match.group(2) or "").lower()
+        audio_sample_rate = int(a_match.group(3) or 0)
+        audio_channels = (a_match.group(4) or "").lower()
     except Exception as e:
       logger.warning(f"FFmpeg probe warning: {e}")
       has_video = True
@@ -208,17 +239,36 @@ def probe_media_streams(file_path: str, ffmpeg_path: str | None) -> dict:
       "video_codec": video_codec,
       "audio_codec": audio_codec,
       "audio_channels": audio_channels,
+      "audio_sample_rate": audio_sample_rate,
+      "audio_profile_detail": audio_profile_detail,
   }
 
 
-def ensure_telegram_audio_compat(file_path: str, ffmpeg_path: str | None, probe: dict) -> tuple[str, dict]:
-  """Normalizes audio to synced stereo AAC in MP4 if codec or channel layout is non-standard."""
+def ensure_telegram_audio_compat(
+    file_path: str,
+    ffmpeg_path: str | None,
+    probe: dict,
+    audio_profile: str = "hd",
+) -> tuple[str, dict]:
+  """Normalizes audio to synced stereo AAC in MP4 with drift-safe resampling and profile settings."""
   if not ffmpeg_path or not os.path.exists(ffmpeg_path) or not probe.get("has_audio"):
     return file_path, probe
+  prof = AUDIO_QUALITY_PROFILES.get(audio_profile, AUDIO_QUALITY_PROFILES["hd"])
   acodec = (probe.get("audio_codec") or "").lower()
   ch = (probe.get("audio_channels") or "").lower()
+  sr = int(probe.get("audio_sample_rate") or 0)
+  adetail = (probe.get("audio_profile_detail") or "").lower()
   ext = os.path.splitext(file_path)[1].lower()
-  if ext == ".mp4" and acodec == "aac" and ch in ("stereo", "2 channels", ""):
+
+  is_clean_aac = (
+      ext == ".mp4"
+      and acodec == "aac"
+      and "he" not in adetail
+      and "eld" not in adetail
+      and ch in ("stereo", "2 channels")
+      and sr in (44100, 48000)
+  )
+  if is_clean_aac and not prof["force_reencode"]:
     return file_path, probe
 
   fixed_path = os.path.splitext(file_path)[0] + "_synced.mp4"
@@ -227,11 +277,13 @@ def ensure_telegram_audio_compat(file_path: str, ffmpeg_path: str | None, probe:
       "-map", "0:v:0", "-map", "0:a:0",
       "-map_metadata", "0",
       "-c:v", "copy",
-      "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "44100",
+      "-af", prof["afilter"],
+      "-c:a", "aac", "-b:a", prof["bitrate"], "-ac", "2", "-ar", prof["sample_rate"],
+      "-shortest",
       "-movflags", "+faststart",
       fixed_path,
   ]
-  proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+  proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
   if proc.returncode == 0 and os.path.exists(fixed_path) and os.path.getsize(fixed_path) > 0:
     new_probe = probe_media_streams(fixed_path, ffmpeg_path)
     if new_probe.get("has_video") and new_probe.get("has_audio"):
@@ -285,7 +337,9 @@ def _recover_and_merge_audio(
       "-map", "0:v:0", "-map", "1:a:0",
       "-map_metadata", "0",
       "-c:v", "copy",
-      "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "44100",
+      "-af", "aresample=async=1:first_pts=0",
+      "-c:a", "aac", "-b:a", "256k", "-ac", "2", "-ar", "48000",
+      "-shortest",
       "-movflags", "+faststart",
       merged_path,
   ]
@@ -546,6 +600,7 @@ def download_media(
     for_web: bool = False,
     target_quality: str = "",
     target_format: str = "mp4",
+    audio_profile: str = "hd",
 ) -> dict:
   """Downloads, merges, and verifies video/audio streams before Telegram or Web delivery."""
   import uuid
@@ -591,8 +646,10 @@ def download_media(
         "ytdlp_version": YTDLP_VERSION,
     }
 
+  prof = AUDIO_QUALITY_PROFILES.get(audio_profile, AUDIO_QUALITY_PROFILES["hd"])
   ydl_opts = {
       "format": _build_format_spec(for_web=for_web, target_quality=target_quality, target_format=out_fmt),
+      "format_sort": ["hasaud", "vcodec:h264", "acodec:aac", "res:1080", "abr"],
       "outtmpl": os.path.join(job_dir, "%(id)s.%(ext)s"),
       "merge_output_format": out_fmt,
       "geo_bypass": True,
@@ -607,10 +664,12 @@ def download_media(
     ydl_opts["postprocessor_args"] = {
         "merger": [
             "-c:v", "copy",
+            "-af", prof["afilter"],
             "-c:a", "aac",
-            "-b:a", "192k",
+            "-b:a", prof["bitrate"],
             "-ac", "2",
-            "-ar", "44100",
+            "-ar", prof["sample_rate"],
+            "-shortest",
             "-movflags", "+faststart",
         ]
     }
@@ -674,7 +733,7 @@ def download_media(
   meta_report = extract_video_metadata(file_path, ffmpeg_path, platform_info=pinfo)
 
   if out_fmt == "mp4":
-    file_path, probe = ensure_telegram_audio_compat(file_path, ffmpeg_path, probe)
+    file_path, probe = ensure_telegram_audio_compat(file_path, ffmpeg_path, probe, audio_profile=audio_profile)
   logger.info(
       f"Media ready: has_video={probe['has_video']}, has_audio={probe['has_audio']}, "
       f"vcodec={probe['video_codec']}, acodec={probe['audio_codec']}, ch={probe['audio_channels']}, size={probe['file_size']}"
@@ -691,16 +750,17 @@ def download_media(
     if ig_path and os.path.exists(ig_path):
       ig_probe = probe_media_streams(ig_path, ffmpeg_path)
       if ig_probe.get("has_video") and ig_probe.get("has_audio"):
-        ig_path, ig_probe = ensure_telegram_audio_compat(ig_path, ffmpeg_path, ig_probe)
+        ig_path, ig_probe = ensure_telegram_audio_compat(ig_path, ffmpeg_path, ig_probe, audio_profile=audio_profile)
         file_path, probe, info = ig_path, ig_probe, (ig_info or info)
-  if source_has_audio and not probe["has_audio"]:
+  if not probe["has_audio"]:
     recovered_path, recovered_probe = _recover_and_merge_audio(
         target_url, file_path, job_dir, ffmpeg_path, cookie_path=cookie_path
     )
     if recovered_probe and recovered_probe.get("has_audio"):
-      file_path = recovered_path
-      probe = recovered_probe
-    else:
+      file_path, probe = ensure_telegram_audio_compat(
+          recovered_path, ffmpeg_path, recovered_probe, audio_profile=audio_profile
+      )
+    elif source_has_audio:
       _cleanup_job(job_dir, file_path)
       raise MissingAudioError("Audio stream was missing after download/merge.")
 
