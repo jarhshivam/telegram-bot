@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shivam Yadav (SHIVAM DEVELOPER) — Cybersecurity, Full-Stack & Open Source</title>
+    <meta
+      name="description"
+      content="Shivam Yadav (@developershivvam) — B.Sc. CS Student, Aspiring SOC Analyst L1, Cybersecurity Enthusiast & Full-Stack Developer. Explore skills, open-source GitHub projects, ReelTube & LinkedIn."
+    />
+    <meta property="og:title" content="Shivam Yadav — SHIVAM DEVELOPER | Portfolio & Links" />
+    <meta property="og:description" content="Cybersecurity & SOC Enthusiast | Full-Stack Web & Telegram Automation Builder | Open-Source Projects" />
+    <style>
+      :root {
+        --bg: #050816;
+        --card: rgba(15, 23, 42, 0.86);
+        --border: rgba(99, 102, 241, 0.28);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #6366f1;
+        --accent2: #10b981;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: radial-gradient(circle at top, #1e1b4b 0%, var(--bg) 55%);
+        color: var(--text);
+        line-height: 1.55;
+        min-height: 100vh;
+        padding: 24px 14px 48px;
+      }
+      .wrap { max-width: 720px; margin: 0 auto; }
+      .hero {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 26px 20px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+      .badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.14);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        margin-bottom: 12px;
+      }
+      h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+      .tagline { color: #a5b4fc; font-size: 14px; font-weight: 600; margin-top: 6px; }
+      .intro { color: #cbd5e1; font-size: 14px; margin-top: 12px; max-width: 600px; margin-left: auto; margin-right: auto; }
+      .links {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px;
+        margin-top: 18px;
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 13px;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        color: #fff;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        transition: transform 0.15s ease, border-color 0.15s ease;
+      }
+      .btn:hover { transform: translateY(-2px); border-color: #818cf8; }
+      .btn.primary { background: linear-gradient(135deg, #4f46e5, #0ea5e9); border: none; }
+      .btn.green { background: linear-gradient(135deg, #059669, #10b981); border: none; }
+      .section {
+        margin-top: 18px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 20px;
+      }
+      .section h2 {
+        font-size: 16px;
+        font-weight: 800;
+        color: #c7d2fe;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .skill-group { margin-bottom: 12px; }
+      .skill-group:last-child { margin-bottom: 0; }
+      .skill-title { font-size: 12px; font-weight: 700; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+      .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+      .pill {
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.95);
+        border: 1px solid rgba(99, 102, 241, 0.25);
+        color: #e2e8f0;
+      }
+      .proj {
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(2, 6, 23, 0.7);
+        border: 1px solid rgba(51, 65, 85, 0.8);
+        margin-bottom: 10px;
+      }
+      .proj:last-child { margin-bottom: 0; }
+      .proj-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .proj-name { font-size: 14px; font-weight: 700; color: #f8fafc; }
+      .proj-link { font-size: 12px; font-weight: 700; color: #38bdf8; text-decoration: none; }
+      .proj-desc { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+      footer { text-align: center; margin-top: 22px; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <section class="hero">
+        <span class="badge">SHIVAM DEVELOPER • OPEN TO TECH &amp; SOC ROLES</span>
+        <h1>Shivam Yadav</h1>
+        <p class="tagline">B.Sc. Computer Science • Aspiring SOC Analyst (L1) &amp; Cybersecurity Enthusiast • Full-Stack &amp; Python Builder</p>
+        <p class="intro">
+          Hi! I'm <strong>Shivam Yadav</strong> from Mumbai, building secure full-stack web apps, Telegram automation bots,
+          and defensive cybersecurity &amp; OSINT tools. Check out my live apps, open-source GitHub repositories, and skills below.
+        </p>
+        <div class="links">
+          <a class="btn primary" href="https://reel-downloader-by-shivam.netlify.app/" target="_blank" rel="noreferrer">🚀 ReelTube Web Studio</a>
+          <a class="btn green" href="https://t.me/Reeldownlaoderbyshivam27_bot" target="_blank" rel="noreferrer">🤖 Telegram Bot (@Reeldownlaoderbyshivam27_bot)</a>
+          <a class="btn" href="https://github.com/jarhshivam" target="_blank" rel="noreferrer">💻 GitHub (@jarhshivam)</a>
+          <a class="btn" href="https://www.linkedin.com/in/shivam-yadav-790739321/" target="_blank" rel="noreferrer">🔗 LinkedIn Profile</a>
+          <a class="btn" href="https://t.me/developershivvam" target="_blank" rel="noreferrer">💬 Contact @developershivvam</a>
+          <a class="btn" href="https://t.me/reeldownloadershivam" target="_blank" rel="noreferrer">📢 Community Channel</a>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>🛡️ All Technical &amp; Cybersecurity Skills</h2>
+        <div class="skill-group">
+          <div class="skill-title">Cybersecurity &amp; Security Operations (SOC)</div>
+          <div class="pills">
+            <span class="pill">Windows Event Viewer &amp; Security Logs (4625)</span>
+            <span class="pill">SIEM Fundamentals &amp; Splunk</span>
+            <span class="pill">Wireshark Packet Inspection</span>
+            <span class="pill">OSINT (Sherlock, ExifTool, OSINT Framework)</span>
+            <span class="pill">FFprobe / ExifTool Media Forensics</span>
+            <span class="pill">Linux &amp; Kali Linux Fundamentals</span>
+            <span class="pill">SSRF / Zip-Slip / Rate-Limit Security</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <div class="skill-title">Programming &amp; Databases</div>
+          <div class="pills">
+            <span class="pill">Python</span>
+            <span class="pill">JavaScript (ES6+)</span>
+            <span class="pill">C++</span>
+            <span class="pill">Java (OOP)</span>
+            <span class="pill">MongoDB &amp; Mongoose (NoSQL)</span>
+            <span class="pill">MySQL &amp; SQL</span>
+            <span class="pill">SQLite &amp; SQLAlchemy</span>
+          </div>
+        </div>
+        <div class="skill-group">
+          <div class="skill-title">Web, Backend &amp; Cloud Deployment</div>
+          <div class="pills">
+            <span class="pill">React.js &amp; Vite</span>
+            <span class="pill">Tailwind CSS</span>
+            <span class="pill">FastAPI &amp; Uvicorn</span>
+            <span class="pill">Node.js &amp; Express.js</span>
+            <span class="pill">Telegram Bot API</span>
+            <span class="pill">FFmpeg &amp; yt-dlp</span>
+            <span class="pill">Git &amp; GitHub</span>
+            <span class="pill">Netlify, Render, Railway &amp; GitHub Pages</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>🚀 Open-Source GitHub Projects</h2>
+        <div class="proj">
+          <div class="proj-top">
+            <span class="proj-name">ReelTube by Shivam (Web + Bot + Cyber Toolkit)</span>
+            <a class="proj-link" href="https://github.com/jarhshivam/telegram-bot" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+          </div>
+          <p class="proj-desc">Full-stack React + FastAPI + Telegram Bot platform with 3-tier Reels/YouTube audio-synced downloader, Cyber Security &amp; SOC Toolkit (/cyber), 17-tool PDF Studio, and ZIP Deploy Hub.</p>
+        </div>
+        <div class="proj">
+          <div class="proj-top">
+            <span class="proj-name">Book Management System (NoSQL)</span>
+            <a class="proj-link" href="https://github.com/jarhshivam/book-management-nosql" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+          </div>
+          <p class="proj-desc">RESTful CRUD web app built with Node.js, Express.js, and MongoDB/Mongoose schema validation with search &amp; status filtering.</p>
+        </div>
+        <div class="proj">
+          <div class="proj-top">
+            <span class="proj-name">Abhi Photo Studio — Full-Stack Web Solution</span>
+            <a class="proj-link" href="https://github.com/jarhshivam/ABHI-PHOTO-STUDIO" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+          </div>
+          <p class="proj-desc">React + TypeScript + Tailwind CSS frontend paired with an Express + MongoDB backend.</p>
+        </div>
+        <div class="proj">
+          <div class="proj-top">
+            <span class="proj-name">Songaon Community Website</span>
+            <a class="proj-link" href="https://github.com/jarhshivam/sonagaon.github.io" target="_blank" rel="noreferrer">GitHub Repo ↗</a>
+          </div>
+          <p class="proj-desc">Multi-page responsive community website automated via GitHub Pages workflows.</p>
+        </div>
+        <div class="proj">
+          <div class="proj-top">
+            <span class="proj-name">FraudShield Web &amp; RetainAI Enterprise</span>
+            <a class="proj-link" href="https://github.com/jarhshivam" target="_blank" rel="noreferrer">More on GitHub ↗</a>
+          </div>
+          <p class="proj-desc">SOC-inspired OSINT fraud awareness platform and FastAPI + React ML employee attrition analytics platform.</p>
+        </div>
+      </section>
+
+      <footer>
+        Built by <strong>Shivam Yadav</strong> • Contact: <a href="https://t.me/developershivvam" style="color:#818cf8;text-decoration:none;">@developershivvam</a>
+      </footer>
+    </div>
+  </body>
+</html>
