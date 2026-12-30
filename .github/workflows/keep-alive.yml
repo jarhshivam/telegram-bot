@@ -1,0 +1,18 @@
+name: Render Keep-Alive Monitor
+
+on:
+  schedule:
+    # Ping every 10 minutes to keep Render free instance awake
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping ReelTube Health Endpoint
+        run: |
+          status=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 45 https://reeltube-by-shivam.onrender.com/api/health)
+          echo "HTTP Status: $status"
+          cat /tmp/health.json
+          test "$status" -eq 200
