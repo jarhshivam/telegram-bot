@@ -1485,24 +1485,33 @@ if os.path.isdir(WEB_DIST_DIR):
       ),
   }
 
+  _SPA_HTML_CACHE: dict[str, str] = {}
+  _INDEX_FILE = os.path.join(WEB_DIST_DIR, "index.html")
+  if os.path.isfile(_INDEX_FILE):
+    import html as _html
+    import re as _re
+    with open(_INDEX_FILE, "r", encoding="utf-8") as _f:
+      _BASE_HTML = _f.read()
+    _SPA_HTML_CACHE[""] = _BASE_HTML
+    for _rkey, (_r_title, _r_desc, _r_canon) in ROUTE_SEO_META.items():
+      _h = _re.sub(r"<title>.*?</title>", f"<title>{_html.escape(_r_title)}</title>", _BASE_HTML, count=1, flags=_re.S)
+      _h = _re.sub(r'<link rel="canonical" href="[^"]*"\s*/?>', f'<link rel="canonical" href="{_r_canon}" />', _h, count=1)
+      _h = _re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>', f'<meta name="description" content="{_html.escape(_r_desc)}" />', _h, count=1)
+      _SPA_HTML_CACHE[_rkey] = _h
+
   @app.get("/{full_path:path}")
-  def serve_frontend(full_path: str):
+  async def serve_frontend(full_path: str):
     if full_path.startswith("api/"):
       raise HTTPException(status_code=404, detail="API route not found.")
     clean_p = full_path.strip("/")
     candidate = os.path.join(WEB_DIST_DIR, clean_p) if clean_p else ""
     if candidate and os.path.isfile(candidate) and os.path.abspath(candidate).startswith(os.path.abspath(WEB_DIST_DIR)):
-      return FileResponse(candidate)
-    index_path = os.path.join(WEB_DIST_DIR, "index.html")
-    if clean_p.lower() in ROUTE_SEO_META:
-      from fastapi.responses import HTMLResponse
-      import html as _html
-      r_title, r_desc, r_canon = ROUTE_SEO_META[clean_p.lower()]
-      with open(index_path, "r", encoding="utf-8") as f:
-        raw_html = f.read()
-      import re as _re
-      raw_html = _re.sub(r"<title>.*?</title>", f"<title>{_html.escape(r_title)}</title>", raw_html, count=1, flags=_re.S)
-      raw_html = _re.sub(r'<link rel="canonical" href="[^"]*"\s*/?>', f'<link rel="canonical" href="{r_canon}" />', raw_html, count=1)
-      raw_html = _re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>', f'<meta name="description" content="{_html.escape(r_desc)}" />', raw_html, count=1)
-      return HTMLResponse(content=raw_html)
-    return FileResponse(index_path)
+      return FileResponse(candidate, headers={"Cache-Control": "public, max-age=3600"})
+    from fastapi.responses import HTMLResponse
+    cached_html = _SPA_HTML_CACHE.get(clean_p.lower()) or _SPA_HTML_CACHE.get("")
+    if cached_html is not None:
+      return HTMLResponse(
+          content=cached_html,
+          headers={"Cache-Control": "public, max-age=120, stale-while-revalidate=600"},
+      )
+    return FileResponse(_INDEX_FILE)
