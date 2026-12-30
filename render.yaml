@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: reeltube-by-shivam
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python start_all.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_WEB_PASSWORD
+        sync: false
+      - key: API_SECRET_KEY
+        generateValue: true
