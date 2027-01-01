@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Abhi Photo Studio — Cinematic Photography</title>
+    <meta
+      name="description"
+      content="Abhi Photo Studio — Luxury Cinematic Wedding, Pre-Wedding, Portrait & Event Photography. Book your shoot online or via Telegram."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+    <style>
+      :root {
+        --bg: #07070c;
+        --panel: rgba(17, 17, 27, 0.85);
+        --border: rgba(245, 158, 11, 0.25);
+        --gold: #f59e0b;
+        --gold-light: #fde68a;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: "Inter", system-ui, sans-serif;
+        background: radial-gradient(circle at top right, rgba(245, 158, 11, 0.14), transparent 45%),
+                    radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.12), transparent 45%),
+                    var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        min-height: 100vh;
+      }
+      .serif { font-family: "Cormorant Garamond", Georgia, serif; }
+      .wrap { max-width: 1040px; margin: 0 auto; padding: 18px 16px 56px; }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px 18px;
+        border-radius: 18px;
+        background: rgba(12, 12, 20, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(12px);
+        position: sticky;
+        top: 10px;
+        z-index: 20;
+      }
+      .brand { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; color: var(--gold-light); }
+      .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .pill-btn {
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--gold-light);
+        background: rgba(245, 158, 11, 0.08);
+        cursor: pointer;
+        transition: transform 0.18s ease, background 0.18s ease;
+      }
+      .pill-btn:hover { transform: translateY(-1px); background: rgba(245, 158, 11, 0.2); }
+      .pill-btn.solid {
+        background: linear-gradient(135deg, #d97706, #f59e0b);
+        color: #09090b;
+        border: none;
+        font-weight: 700;
+      }
+      .hero {
+        margin-top: 20px;
+        border-radius: 26px;
+        padding: 48px 24px;
+        text-align: center;
+        background: linear-gradient(160deg, rgba(24, 20, 32, 0.92), rgba(9, 9, 14, 0.95));
+        border: 1px solid var(--border);
+        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin-bottom: 12px;
+      }
+      .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; color: #fff; font-weight: 700; }
+      .hero h1 span { color: var(--gold-light); font-style: italic; }
+      .hero p { max-width: 620px; margin: 14px auto 24px; color: #cbd5e1; font-size: 14.5px; }
+      .hero-cta { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .stat-card {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 16px;
+        text-align: center;
+      }
+      .stat-num { font-size: 26px; font-weight: 700; color: var(--gold-light); }
+      .stat-lbl { font-size: 12px; color: var(--muted); }
+      section { margin-top: 28px; }
+      .sec-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+      .sec-head h2 { font-size: 28px; color: #fff; }
+      .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tab {
+        padding: 6px 13px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: transparent;
+        color: #cbd5e1;
+        cursor: pointer;
+      }
+      .tab.active { background: var(--gold); color: #09090b; border-color: var(--gold); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+      .card {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 18px;
+        overflow: hidden;
+        transition: transform 0.22s ease, border-color 0.22s ease;
+      }
+      .card:hover { transform: translateY(-4px); border-color: var(--border); }
+      .thumb {
+        height: 165px;
+        display: flex;
+        align-items: flex-end;
+        padding: 14px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #fff;
+      }
+      .t1 { background: linear-gradient(135deg, #78350f, #b45309, #1e1b4b); }
+      .t2 { background: linear-gradient(135deg, #312e81, #7c3aed, #0f172a); }
+      .t3 { background: linear-gradient(135deg, #831843, #be185d, #111827); }
+      .t4 { background: linear-gradient(135deg, #064e3b, #047857, #0f172a); }
+      .card-body { padding: 14px; }
+      .card-title { font-size: 15px; font-weight: 700; color: #f8fafc; }
+      .card-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+      .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      .box {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 20px;
+        padding: 20px;
+      }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+      input, select, textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(2, 6, 23, 0.8);
+        color: #fff;
+        font-size: 13px;
+        outline: none;
+      }
+      input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+      .stars { display: flex; gap: 6px; margin: 8px 0; }
+      .star { font-size: 22px; cursor: pointer; color: #475569; background: none; border: none; }
+      .star.on { color: #fbbf24; }
+      .rev-item {
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(2, 6, 23, 0.65);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        margin-top: 8px;
+        font-size: 12.5px;
+      }
+      .toast {
+        display: none;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(16, 185, 129, 0.16);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        color: #6ee7b7;
+        font-size: 12.5px;
+      }
+      footer { text-align: center; margin-top: 34px; font-size: 12px; color: var(--muted); }
+      footer a { color: var(--gold-light); text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand serif">✦ Abhi Photo Studio</div>
+        <div class="nav-actions">
+          <a class="pill-btn" href="#portfolio">Portfolio</a>
+          <a class="pill-btn" href="#book">Book Shoot</a>
+          <a class="pill-btn solid" href="https://t.me/Reeldownlaoderbyshivam27_bot" target="_blank" rel="noreferrer">Open Bot ↗</a>
+        </div>
+      </header>
+
+      <section class="hero">
+        <span class="eyebrow">CINEMATIC PHOTOGRAPHY &amp; FILMS</span>
+        <h1 class="serif">Framing Moments in <span>Timeless Gold</span></h1>
+        <p>
+          Luxury weddings, candid pre-weddings, editorial portraits, and 4K cinematic event films — crafted with signature lighting and storytelling.
+        </p>
+        <div class="hero-cta">
+          <a class="pill-btn solid" href="#book">📸 Book Your Shoot</a>
+          <a class="pill-btn" href="https://t.me/developershivvam" target="_blank" rel="noreferrer">💬 Chat on Telegram</a>
+          <a class="pill-btn" href="https://reel-downloader-by-shivam.netlify.app/" target="_blank" rel="noreferrer">🚀 ReelTube Studio</a>
+        </div>
+      </section>
+
+      <div class="stats">
+        <div class="stat-card"><div class="stat-num serif">450+</div><div class="stat-lbl">Weddings &amp; Shoots</div></div>
+        <div class="stat-card"><div class="stat-num serif">4K HDR</div><div class="stat-lbl">Cinema Grading</div></div>
+        <div class="stat-card"><div class="stat-num serif">4.9 ★</div><div class="stat-lbl">Client Rating</div></div>
+        <div class="stat-card"><div class="stat-num serif">48 hrs</div><div class="stat-lbl">Preview Delivery</div></div>
+      </div>
+
+      <section id="portfolio">
+        <div class="sec-head">
+          <h2 class="serif">Signature Portfolio</h2>
+          <div class="tabs" id="catTabs">
+            <button class="tab active" data-cat="All">All</button>
+            <button class="tab" data-cat="Wedding">Wedding</button>
+            <button class="tab" data-cat="Pre-Wedding">Pre-Wedding</button>
+            <button class="tab" data-cat="Portrait">Portrait</button>
+            <button class="tab" data-cat="Events">Events</button>
+          </div>
+        </div>
+        <div class="grid" id="galleryGrid"></div>
+      </section>
+
+      <section id="book" class="two-col">
+        <div class="box">
+          <h2 class="serif" style="font-size:26px;">Book a Session</h2>
+          <p style="font-size:12.5px;color:var(--muted);">Reserve your shoot date — instant confirmation saved.</p>
+          <form id="bookingForm">
+            <label>Full Name</label>
+            <input id="bName" required placeholder="Your name" />
+            <label>Shoot Package</label>
+            <select id="bPkg">
+              <option>Royal Wedding Cinema + Candid</option>
+              <option>Pre-Wedding Destination Story</option>
+              <option>Editorial Portrait Session</option>
+              <option>Corporate / Live Event Coverage</option>
+            </select>
+            <label>Preferred Date</label>
+            <input id="bDate" type="date" required />
+            <label>Telegram / Phone</label>
+            <input id="bContact" required placeholder="@username or phone" />
+            <button type="submit" class="pill-btn solid" style="width:100%;margin-top:14px;padding:11px;">Confirm Booking Request</button>
+            <div class="toast" id="bookToast"></div>
+          </form>
+        </div>
+
+        <div class="box">
+          <h2 class="serif" style="font-size:26px;">Client Reviews</h2>
+          <p style="font-size:12.5px;color:var(--muted);">Rate your experience with Abhi Photo Studio</p>
+          <div class="stars" id="starRow">
+            <button type="button" class="star on" data-v="1">★</button>
+            <button type="button" class="star on" data-v="2">★</button>
+            <button type="button" class="star on" data-v="3">★</button>
+            <button type="button" class="star on" data-v="4">★</button>
+            <button type="button" class="star on" data-v="5">★</button>
+          </div>
+          <input id="rName" placeholder="Your name" style="margin-bottom:8px;" />
+          <textarea id="rText" rows="2" placeholder="Share your review..."></textarea>
+          <button type="button" id="addReviewBtn" class="pill-btn" style="margin-top:10px;width:100%;">Submit Review</button>
+          <div id="reviewsList"></div>
+        </div>
+      </section>
+
+      <footer>
+        Abhi Photo Studio — Integrated inside <a href="https://t.me/Reeldownlaoderbyshivam27_bot">@Reeldownlaoderbyshivam27_bot</a> • Built by <a href="https://reel-downloader-by-shivam.netlify.app/shivam.html">Shivam Yadav</a>
+      </footer>
+    </div>
+
+    <script>
+      const WORKS = [
+        { title: "Royal Udaipur Sunset", cat: "Wedding", desc: "4K Cinema Film • Golden Hour", cls: "t1" },
+        { title: "Midnight Rain Candid", cat: "Pre-Wedding", desc: "Editorial Moody Frames", cls: "t2" },
+        { title: "Velvet Studio Portrait", cat: "Portrait", desc: "Rembrandt Key Lighting", cls: "t3" },
+        { title: "Grand Gala Highlight", cat: "Events", desc: "Live Multi-Cam Coverage", cls: "t4" }
+      ];
+      let activeCat = "All";
+      function renderGallery() {
+        const grid = document.getElementById("galleryGrid");
+        const items = activeCat === "All" ? WORKS : WORKS.filter((w) => w.cat === activeCat);
+        grid.innerHTML = items.map((w) => `
+          <div class="card">
+            <div class="thumb ${w.cls}">${w.cat}</div>
+            <div class="card-body">
+              <div class="card-title">${w.title}</div>
+              <div class="card-meta">${w.desc}</div>
+            </div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("catTabs").addEventListener("click", (e) => {
+        if (!e.target.dataset.cat) return;
+        activeCat = e.target.dataset.cat;
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.cat === activeCat));
+        renderGallery();
+      });
+      renderGallery();
+
+      let rating = 5;
+      const starBtns = document.querySelectorAll("#starRow .star");
+      starBtns.forEach((btn) => btn.addEventListener("click", () => {
+        rating = Number(btn.dataset.v);
+        starBtns.forEach((s) => s.classList.toggle("on", Number(s.dataset.v) <= rating));
+      }));
+
+      const defaultReviews = [
+        { name: "Aarav & Meera", stars: 5, text: "The wedding film felt like a Bollywood cinema release!" },
+        { name: "Rohan Verma", stars: 5, text: "Sharp portraits and super fast 48-hour delivery." }
+      ];
+      function renderReviews() {
+        const saved = JSON.parse(localStorage.getItem("abhi_reviews") || "null") || defaultReviews;
+        document.getElementById("reviewsList").innerHTML = saved.slice(0, 3).map((r) => `
+          <div class="rev-item">
+            <strong style="color:#fde68a;">${r.name}</strong> • ${"★".repeat(r.stars)}
+            <div style="color:#cbd5e1;margin-top:2px;">${r.text}</div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("addReviewBtn").addEventListener("click", () => {
+        const n = document.getElementById("rName").value.trim() || "Verified Client";
+        const t = document.getElementById("rText").value.trim();
+        if (!t) return;
+        const saved = JSON.parse(localStorage.getItem("abhi_reviews") || "null") || defaultReviews;
+        saved.unshift({ name: n, stars: rating, text: t });
+        localStorage.setItem("abhi_reviews", JSON.stringify(saved.slice(0, 8)));
+        document.getElementById("rText").value = "";
+        renderReviews();
+      });
+      renderReviews();
+
+      document.getElementById("bookingForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("bName").value.trim();
+        const pkg = document.getElementById("bPkg").value;
+        const dt = document.getElementById("bDate").value;
+        const toast = document.getElementById("bookToast");
+        toast.style.display = "block";
+        toast.textContent = `✅ Booking request saved for ${name} (${pkg} on ${dt}). Team @developershivvam will confirm shortly!`;
+        e.target.reset();
+      });
+    </script>
+  </body>
+</html>

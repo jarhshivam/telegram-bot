@@ -103,7 +103,9 @@ ACTIVE_BROADCAST_CANCEL: dict[int, bool] = {}
 
 
 # --- ADMIN NOTIFICATION HELPER ---
-WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://reels-bot-production-7f787b35.up.railway.app/")
+WEB_APP_URL = os.environ.get("WEB_APP_URL", "https://reel-downloader-by-shivam.netlify.app/")
+ABHI_STUDIO_URL = os.environ.get("ABHI_STUDIO_URL", "https://reel-downloader-by-shivam.netlify.app/abhi-studio.html")
+SHIVAM_PORTFOLIO_URL = os.environ.get("SHIVAM_PORTFOLIO_URL", "https://reel-downloader-by-shivam.netlify.app/shivam.html")
 
 
 def _is_admin(user) -> bool:
@@ -380,6 +382,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
           InlineKeyboardButton("🚀 Open 3D Studio Inside Bot", web_app=WebAppInfo(url=WEB_APP_URL)),
       ],
       [
+          InlineKeyboardButton("📸 Abhi Photo Studio (Mini App)", web_app=WebAppInfo(url=ABHI_STUDIO_URL)),
+          InlineKeyboardButton("🌐 Abhi Studio Link", url=ABHI_STUDIO_URL),
+      ],
+      [
+          InlineKeyboardButton("🌟 Shivam Portfolio & Links", url=SHIVAM_PORTFOLIO_URL),
+      ],
+      [
           InlineKeyboardButton("🌐 Deploy Website (ZIP)", callback_data="hub_host_site"),
           InlineKeyboardButton("🤖 Deploy Bot (Token+ZIP)", callback_data="hub_host_bot"),
       ],
@@ -409,7 +418,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
       "Welcome to **ReelTube by Shivam** — the official **Ultimate Reel & Media Downloader, PDF Studio & Deploy Hub** (Bot + Web Ecosystem).\n\n"
       "✨ **New & Available Features:**\n\n"
       "• **🌐 Website & Bot Deploy Hub (`/deploy`, `/deploysite`, `/deploybot`):** Import any `.zip`/`.html` website for an instant **Live Link**, OR launch a live Telegram Bot with `BOT_TOKEN` + `.zip`!\n"
-      "• **🚀 3D Studio Mini App (`/studio`):** Full 3D Website right inside Telegram (`https://reels-bot-production-7f787b35.up.railway.app/`)\n"
+      "• **🚀 3D Studio Mini App (`/studio`):** Full 3D Website right inside Telegram (`https://reel-downloader-by-shivam.netlify.app/`)\n"
+      "• **📸 Abhi Photo Studio (`/abhistudio`):** Cinematic Photography Portfolio, Shoot Booking & Client Reviews inside Bot\n"
       "• **📄 PDF & Word Studio (`/pdf`):** Sequential & Back-to-Back PDF Merge, Images→PDF, Word↔PDF, Split, Rotate, Watermark, Compress & Protect\n"
       "• **🛡️ Cyber Security Toolkit (`/cyber`):** URL Safety & SSRF Scanner, Password Strength Checker, File/Text Hasher (MD5/SHA256), Email SPF/DMARC Check & Passive DNS/SSL Recon\n"
       "• **🎬 Media Studio (Web/Mini App):** Video, Audio & Image Tools + AI Showcase Video\n"
@@ -761,6 +771,27 @@ def get_audio_quality_keyboard(current_profile: str = "hd"):
       [InlineKeyboardButton(_mark("audio_mp3", "🎵 Audio-Only MP3 (320kbps)"), callback_data="set_audio_prof:audio_mp3")],
       [InlineKeyboardButton("🔙 Main Menu", callback_data="back_to_start")],
   ])
+
+
+async def abhistudio_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+  if not await check_membership(update, context):
+    return
+  user = update.effective_user
+  if user:
+    db.log_activity(user.id, user.username, "ABHI_STUDIO_OPENED", status="ok")
+  await update.message.reply_text(
+      "📸 **ABHI PHOTO STUDIO — CINEMATIC PHOTOGRAPHY**\n"
+      "━━━━━━━━━━━━━━━━━━━━\n"
+      "Luxury Weddings, Candid Pre-Weddings, Editorial Portraits & 4K Cinema Films.\n\n"
+      f"🔗 **Direct Website Link:** {ABHI_STUDIO_URL}\n"
+      "Tap below to launch **Abhi Photo Studio** right inside Telegram:",
+      reply_markup=InlineKeyboardMarkup([
+          [InlineKeyboardButton("📸 Open Abhi Studio Inside Bot", web_app=WebAppInfo(url=ABHI_STUDIO_URL))],
+          [InlineKeyboardButton("🌐 Open in Browser", url=ABHI_STUDIO_URL)],
+          [InlineKeyboardButton("💬 Book / Contact @developershivvam", url="https://t.me/developershivvam")],
+      ]),
+      parse_mode="Markdown",
+  )
 
 
 async def quality_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2972,6 +3003,7 @@ async def _configure_mini_app(application: Application):
     )
     await application.bot.set_my_commands([
         BotCommand("start", "Welcome menu & all features"),
+        BotCommand("abhistudio", "Abhi Photo Studio — Cinematic Photography"),
         BotCommand("deploy", "Host Websites (ZIP) & Telegram Bots (Token+ZIP)"),
         BotCommand("deploysite", "Import Website ZIP -> Instant Live Link"),
         BotCommand("deploybot", "Bot Token + ZIP -> Launch Live Bot"),
@@ -3000,6 +3032,7 @@ def main(use_signals: bool = True):
 
   application.add_handler(CommandHandler("start", start))
   application.add_handler(CommandHandler(["studio", "app", "web"], studio_command))
+  application.add_handler(CommandHandler(["abhistudio", "photostudio"], abhistudio_command))
   application.add_handler(CommandHandler(["cyber", "security"], cyber_command))
   application.add_handler(CommandHandler(["quality", "audio"], quality_command))
   application.add_handler(CommandHandler(["ads", "posts"], ads_command))
